@@ -53,7 +53,7 @@ public class LessonTrackerInterceptor implements ResponseBodyAdvice<Object> {
   private void trackProgress(AttackResult attackResult) {
     var user = (WebGoatUser) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
     Assert.notNull(user, "User not found in SecurityContext");
-    var username = realUsername(user);
+    var username = realUsername(user.getUsername(), attackResult.getAssignment());
 
     var userProgress = userProgressRepository.findByUser(username);
     if (userProgress == null) {
@@ -70,10 +70,11 @@ public class LessonTrackerInterceptor implements ResponseBodyAdvice<Object> {
     userProgressRepository.save(userProgress);
   }
 
-  private String realUsername(WebGoatUser user) {
-    // maybe we shouldn't hard code this with just csrf- prefix for now it works
-    return user.getUsername().startsWith("csrf-")
-        ? user.getUsername().substring("csrf-".length())
-        : user.getUsername();
+  static String realUsername(String username, String assignment) {
+    // The alias exists only so the CSRF login lesson can credit the real user. It is limited to
+    // that assignment so a csrf- prefixed account cannot write other users' progress.
+    return "CSRFLogin".equals(assignment) && username.startsWith("csrf-")
+        ? username.substring("csrf-".length())
+        : username;
   }
 }
